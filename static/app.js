@@ -6,8 +6,16 @@
     // ---------------- Student Portal Logic ---------------- //
     const orderForm = document.getElementById("printOrderForm");
     if (orderForm) {
+        const studentAuthCard = document.getElementById("studentAuthCard");
+        const tabRegisterBtn = document.getElementById("tabRegisterBtn");
+        const tabQuickBtn = document.getElementById("tabQuickBtn");
+        const registerLoginForm = document.getElementById("registerLoginForm");
+        const quickLoginForm = document.getElementById("quickLoginForm");
         const usnInput = document.getElementById("usn");
+        const quickUsnInput = document.getElementById("quick_usn");
         const usnFlagAlert = document.getElementById("usnFlagAlert");
+        const loginRequiredAlert = document.getElementById("loginRequiredAlert");
+
         const pdfInput = document.getElementById("pdf_file");
         const fileInfoPanel = document.getElementById("fileInfoPanel");
         const fileNameBadge = document.getElementById("fileNameBadge");
@@ -32,17 +40,45 @@
         const upiModal = document.getElementById("upiModal");
         const closeUpiModal = document.getElementById("closeUpiModal");
         const cancelUpiBtn = document.getElementById("cancelUpiBtn");
-        const confirmUpiBtn = document.getElementById("confirmUpiBtn");
+        const confirmQrUpiBtn = document.getElementById("confirmQrUpiBtn");
+        const simulateUpiBtn = document.getElementById("simulateUpiBtn");
+        const upiQrImg = document.getElementById("upiQrImg");
         const modalUsn = document.getElementById("modalUsn");
         const modalAmount = document.getElementById("modalAmount");
         const modalUpiRef = document.getElementById("modalUpiRef");
         const upiConfirmedInput = document.getElementById("upiConfirmedInput");
         const upiTxnRefInput = document.getElementById("upiTxnRefInput");
 
-        let isUsnFlagged = false;
+        const isLoggedIn = orderForm.dataset.loggedIn === "1";
+        let isUsnFlagged = orderForm.dataset.studentFlagged === "1";
 
         function formatRupees(val) {
             return Number.isInteger(val) ? String(val) : val.toFixed(2);
+        }
+
+        function activeUsn() {
+            if (isLoggedIn && orderForm.dataset.studentUsn) {
+                return orderForm.dataset.studentUsn.trim().toUpperCase();
+            }
+            if (usnInput && usnInput.value.trim()) {
+                return usnInput.value.trim().toUpperCase();
+            }
+            if (quickUsnInput && quickUsnInput.value.trim()) {
+                return quickUsnInput.value.trim().toUpperCase();
+            }
+            return "";
+        }
+
+        function applyFlagLockout() {
+            if (isUsnFlagged) {
+                payCounterRadio.disabled = true;
+                payCounterLabel.classList.add("payment-disabled");
+                payOnlineRadio.checked = true;
+            } else {
+                payCounterRadio.disabled = false;
+                payCounterLabel.classList.remove("payment-disabled");
+            }
+            syncPaymentUI();
         }
 
         function computeTotal() {
@@ -82,14 +118,14 @@
             }
         }
 
-        async function checkUsnFlag() {
-            const cleanUsn = usnInput.value.trim().toUpperCase();
-            usnInput.value = cleanUsn;
-            if (cleanUsn.length < 6) {
+        async function checkUsnFlag(rawVal) {
+            const cleanUsn = (rawVal || "").trim().toUpperCase();
+            if (!usnFlagAlert) return;
+
+            if (cleanUsn.length < 10) {
                 usnFlagAlert.classList.add("hidden");
                 isUsnFlagged = false;
-                payCounterRadio.disabled = false;
-                payCounterLabel.classList.remove("payment-disabled");
+                applyFlagLockout();
                 return;
             }
 
@@ -106,19 +142,13 @@
                         `(Code: ${data.no_show_codes.join(", ")}). <strong>Pay at Counter is disabled</strong> until cleared by staff. ` +
                         `You can still place prepaid orders using Pay Now (UPI).`;
                     usnFlagAlert.classList.remove("hidden");
-
-                    payCounterRadio.disabled = true;
-                    payCounterLabel.classList.add("payment-disabled");
-                    payOnlineRadio.checked = true;
-                    syncPaymentUI();
                 } else {
                     isUsnFlagged = false;
                     usnFlagAlert.classList.add("hidden");
-                    payCounterRadio.disabled = false;
-                    payCounterLabel.classList.remove("payment-disabled");
                 }
+                applyFlagLockout();
             } catch (_) {
-                // Silent network fallback; server still enforces flag rules on submit.
+                // Server enforces flag rules on submit.
             }
         }
 
@@ -185,8 +215,10 @@
 
         function openUpiConfirmation() {
             const total = computeTotal();
-            modalUsn.textContent = usnInput.value.trim().toUpperCase() || "-";
+            const usn = activeUsn();
+            modalUsn.textContent = usn || "-";
             modalAmount.textContent = `₹${formatRupees(total)}`;
+            upiQrImg.src = `/api/upi-qr.svg?amount=${encodeURIComponent(formatRupees(total))}&usn=${encodeURIComponent(usn)}&_=${Date.now()}`;
             upiModal.classList.remove("hidden");
         }
 
@@ -194,12 +226,37 @@
             upiModal.classList.add("hidden");
         }
 
-        usnInput.addEventListener("blur", checkUsnFlag);
-        usnInput.addEventListener("input", function () {
-            if (this.value.trim().length >= 9) {
-                checkUsnFlag();
-            }
+        // Student Auth Tab Switching
+        if (tabRegisterBtn && tabQuickBtn && registerLoginForm && quickLoginForm) {
+            tabRegisterBtn.addEventListener("click", function () {
+                tabRegisterBtn.classList.add("active");
+                tabQuickBtn.classList.remove("active");
+                registerLoginForm.classList.remove("hidden");
+                quickLoginForm.classList.add("hidden");
+            });
+            tabQuickBtn.addEventListener("click", function () {
+                tabQuickBtn.classList.add("active");
+                tabRegisterBtn.classList.remove("active");
+                quickLoginForm.classList.remove("hidden");
+                registerLoginForm.classList.add("hidden");
+            });
+        }
+
+        [usnInput, quickUsnInput].forEach(function (inp) {
+            if (!inp) return;
+            inp.addEventListener("blur", function () {
+                this.value = this.value.trim().toUpperCase();
+                checkUsnFlag(this.value);
+            });
+            inp.addEventListener("input", function () {
+                const upper = this.value.toUpperCase();
+                if (this.value !== upper) this.value = upper;
+                if (upper.trim().length >= 10) {
+                    checkUsnFlag(upper);
+                }
+            });
         });
+
         pdfInput.addEventListener("change", inspectSelectedPdf);
         pageCountInput.addEventListener("input", computeTotal);
         copiesInput.addEventListener("input", computeTotal);
@@ -210,14 +267,34 @@
 
         closeUpiModal.addEventListener("click", closeModal);
         cancelUpiBtn.addEventListener("click", closeModal);
-        confirmUpiBtn.addEventListener("click", function () {
+
+        confirmQrUpiBtn.addEventListener("click", function () {
+            const enteredRef = modalUpiRef.value.trim().toUpperCase();
             upiConfirmedInput.value = "1";
-            upiTxnRefInput.value = modalUpiRef.value.trim();
+            upiTxnRefInput.value = enteredRef || ("QRUPI" + Math.floor(100000 + Math.random() * 900000));
+            closeModal();
+            orderForm.submit();
+        });
+
+        simulateUpiBtn.addEventListener("click", function () {
+            upiConfirmedInput.value = "1";
+            upiTxnRefInput.value = "SIMUPI" + Math.floor(100000 + Math.random() * 900000);
             closeModal();
             orderForm.submit();
         });
 
         orderForm.addEventListener("submit", function (event) {
+            if (!isLoggedIn) {
+                event.preventDefault();
+                if (loginRequiredAlert) loginRequiredAlert.classList.remove("hidden");
+                if (studentAuthCard) studentAuthCard.scrollIntoView({ behavior: "smooth", block: "center" });
+                if (usnInput && !registerLoginForm.classList.contains("hidden")) {
+                    usnInput.focus();
+                } else if (quickUsnInput) {
+                    quickUsnInput.focus();
+                }
+                return;
+            }
             if (!orderForm.checkValidity()) {
                 return;
             }
@@ -235,7 +312,7 @@
         });
 
         computeTotal();
-        syncPaymentUI();
+        applyFlagLockout();
     }
 
     // ---------------- Staff Dashboard Auto-Refresh ---------------- //

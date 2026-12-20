@@ -673,6 +673,7 @@ select:focus {
     color: var(--red);
 }
 
+.badge-green,
 .status-ready {
     background-color: var(--green-tint);
     border-color: var(--green-border);
@@ -761,6 +762,105 @@ select:focus {
     border-bottom: none;
 }
 
+.mt-12 {
+    margin-top: 12px;
+}
+
+.card-header-between {
+    justify-content: space-between;
+}
+
+.card-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* ---------------- Student Login Card ---------------- */
+.auth-mode-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.auth-tab-btn {
+    padding: 7px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    background-color: var(--bg-page);
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.auth-tab-btn.active {
+    background-color: var(--blue);
+    border-color: var(--blue);
+    color: #FFFFFF;
+}
+
+.auth-submit-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.quick-login-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.quick-login-input {
+    flex: 1;
+    min-width: 240px;
+    margin-bottom: 0;
+}
+
+.quick-login-btn {
+    margin-bottom: 22px;
+}
+
+.signed-in-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    background-color: var(--blue-tint);
+    border: 1.5px solid var(--blue-border);
+    border-radius: 4px;
+}
+
+.signed-in-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.muted-inline {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.my-recent-header {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1.5px solid var(--border);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-muted);
+}
+
 /* ---------------- Modal ---------------- */
 .modal-backdrop {
     position: fixed;
@@ -780,6 +880,82 @@ select:focus {
     border: 2px solid var(--blue);
     border-radius: 6px;
     overflow: hidden;
+}
+
+.modal-box-wide {
+    max-width: 560px;
+}
+
+.upi-qr-section {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    background-color: var(--bg-card);
+}
+
+.upi-qr-frame {
+    flex-shrink: 0;
+    padding: 6px;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    background-color: #FFFFFF;
+    line-height: 0;
+}
+
+.upi-qr-details {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.upi-qr-details p {
+    margin: 0;
+}
+
+.upi-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 14px 0;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+}
+
+.upi-divider::before,
+.upi-divider::after {
+    content: "";
+    flex: 1;
+    height: 1.5px;
+    background-color: var(--border);
+}
+
+.upi-sim-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border: 1.5px solid var(--orange-border);
+    background-color: var(--orange-tint);
+    border-radius: 4px;
+}
+
+.upi-sim-box p {
+    margin: 2px 0 0 0;
+}
+
+@media (max-width: 560px) {
+    .upi-qr-section {
+        flex-direction: column;
+        align-items: center;
+    }
 }
 
 .modal-header {
