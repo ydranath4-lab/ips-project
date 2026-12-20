@@ -6,7 +6,9 @@ import io
 import os
 import random
 import re
+import shutil
 import sqlite3
+import tempfile
 import uuid
 from functools import wraps
 from pathlib import Path
@@ -14,6 +16,7 @@ from pathlib import Path
 from flask import (
     Flask,
     abort,
+    current_app,
     flash,
     g,
     jsonify,
@@ -50,18 +53,55 @@ SPIRAL_BINDING_FEE = 20
 VALID_STATUSES = ("Queued", "Preparing", "Ready", "Collected", "No-Show")
 
 
+def _is_dir_writable(path: Path) -> bool:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / f".write_test_{uuid.uuid4().hex[:8]}"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def _resolve_storage_paths() -> tuple[Path, Path]:
+    """Use project directory locally, and /tmp when running on read-only serverless (e.g. Vercel)."""
+    if not os.environ.get("VERCEL") and _is_dir_writable(BASE_DIR):
+        return BASE_DIR / "tuckshop.db", BASE_DIR / "uploads"
+
+    runtime_dir = Path(tempfile.gettempdir()) / "jain_tuckshop"
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+    db_path = runtime_dir / "tuckshop.db"
+    upload_dir = runtime_dir / "uploads"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    # Seed writable /tmp storage from bundled DB/uploads on cold start if present
+    bundled_db = BASE_DIR / "tuckshop.db"
+    bundled_uploads = BASE_DIR / "uploads"
+    if not db_path.exists() and bundled_db.exists():
+        shutil.copy2(bundled_db, db_path)
+    if bundled_uploads.exists():
+        for src in bundled_uploads.iterdir():
+            if src.is_file():
+                dst = upload_dir / src.name
+                if not dst.exists():
+                    shutil.copy2(src, dst)
+    return db_path, upload_dir
+
+
 def create_app() -> Flask:
+    db_path, upload_dir = _resolve_storage_paths()
     app = Flask(__name__)
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "jain-tuckshop-dev-secret-key"),
         STAFF_PIN=os.environ.get("STAFF_PIN", "admin123"),
         ALLOWED_EMAIL_DOMAIN=os.environ.get("ALLOWED_EMAIL_DOMAIN", "jainuniversity.ac.in"),
         MAX_CONTENT_LENGTH=20 * 1024 * 1024,  # 20 MB upload cap
-        UPLOAD_FOLDER=str(UPLOAD_FOLDER),
-        DATABASE_PATH=str(DATABASE_PATH),
+        UPLOAD_FOLDER=str(upload_dir),
+        DATABASE_PATH=str(db_path),
     )
 
-    UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
+    upload_dir.mkdir(parents=True, exist_ok=True)
 
     @app.teardown_appcontext
     def close_db(exception: BaseException | None = None) -> None:
@@ -85,7 +125,8 @@ def create_app() -> Flask:
 
 def get_db(app: Flask | None = None) -> sqlite3.Connection:
     if "db" not in g:
-        db_path = app.config["DATABASE_PATH"] if app else str(DATABASE_PATH)
+        target_app = app or current_app
+        db_path = target_app.config["DATABASE_PATH"]
         conn = sqlite3.connect(db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
@@ -608,7 +649,9 @@ def register_routes(app: Flask) -> None:
         # 4. Save PDF securely with unique filename and insert DB record
         pickup_code = generate_pickup_code(db)
         stored_filename = f"{pickup_code}_{uuid.uuid4().hex[:12]}.pdf"
-        upload_path = Path(app.config["UPLOAD_FOLDER"]) / stored_filename
+        upload_dir = Path(app.config["UPLOAD_FOLDER"])
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        upload_path = upload_dir / stored_filename
         upload_path.write_bytes(pdf_bytes)
 
         total_amount = calculate_print_total(page_count, copies, print_type, sides, finishing)
